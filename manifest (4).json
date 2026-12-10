@@ -1,0 +1,16 @@
+{
+  "name": "KLYXORA",
+  "short_name": "KLYXORA",
+  "description": "Encrypted Lounge & Live Calls",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#09090b",
+  "theme_color": "#C084FC",
+  "icons": [
+    { "src": "/icons/logo.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
