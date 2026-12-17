@@ -1,0 +1,280 @@
+/* Klyxora Stylesheet (styles.css) */
+:root {
+  --bg: #0b0714;
+  --panel: #161026;
+  --panel-2: #1f1636;
+  --text: #f5f3ff;
+  --muted: #b8b0d4;
+  --accent: #a855f7;
+  --accent-2: #0adfff;
+  --border: rgba(255, 255, 255, 0.12);
+  --danger: #ef4444;
+  --ok: #22c55e;
+  --glow: rgba(168, 85, 247, 0.22);
+}
+
+body[data-theme="gta6"] {
+  --bg: #12061f;
+  --panel: #1e0d33;
+  --panel-2: #2b1347;
+  --accent: #ff2a85;
+  --accent-2: #0adfff;
+  --glow: rgba(10, 223, 255, 0.24);
+}
+
+body[data-theme="deepocean"] {
+  --bg: #051120;
+  --panel: #0b1e36;
+  --panel-2: #122d4f;
+  --accent: #0adfff;
+  --accent-2: #38bdf8;
+  --glow: rgba(10, 223, 255, 0.22);
+}
+
+@keyframes kxFloatIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kxPulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 var(--glow);
+  }
+  50% {
+    box-shadow: 0 0 22px 2px var(--glow);
+  }
+}
+
+@keyframes kxToastSlide {
+  0% {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  line-height: 1.5;
+  transition: background-color 0.28s ease, color 0.28s ease;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  transition: background-color 0.28s ease, border-color 0.28s ease;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.2rem;
+  letter-spacing: 0.4px;
+}
+
+.brand span.badge {
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(10, 223, 255, 0.15);
+  color: var(--accent-2);
+  border: 1px solid rgba(10, 223, 255, 0.35);
+  animation: kxPulseGlow 3s ease-in-out infinite;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+button, select, input {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.2s ease;
+}
+
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+button:hover {
+  transform: translateY(-1px);
+  background: rgba(168, 85, 247, 0.25);
+  border-color: rgba(10, 223, 255, 0.35);
+}
+
+button:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+
+button.primary:hover {
+  filter: brightness(1.08);
+}
+
+button.active-toggle {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 12px var(--glow);
+}
+
+main {
+  max-width: 1120px;
+  margin: 24px auto;
+  padding: 0 16px 64px;
+  display: grid;
+  gap: 18px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  animation: kxFloatIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.28s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(10, 223, 255, 0.28);
+}
+
+.card h2 {
+  font-size: 1.05rem;
+  margin-bottom: 8px;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 16px;
+}
+
+.list {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  animation: kxFloatIn 0.28s ease both;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.item:hover {
+  transform: translateX(3px);
+  border-color: rgba(168, 85, 247, 0.45);
+}
+
+.copy-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+#toast-container {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: grid;
+  gap: 8px;
+  z-index: 999;
+}
+
+.toast {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  font-size: 0.9rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  animation: kxToastSlide 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.toast.success { border-color: rgba(34, 197, 94, 0.55); color: #86efac; }
+.toast.error   { border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
+.toast.info    { border-color: rgba(10, 223, 255, 0.55); color: #67e8f9; }
+
+canvas#wallpaper-canvas {
+  width: 100%;
+  height: 110px;
+  border-radius: 10px;
+  display: block;
+  background: #070510;
+  margin-top: 10px;
+}
+
+/* Potato Mode: disables continuous animations and reduces motion overhead */
+body.potato-mode,
+body.potato-mode * {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+body.potato-mode .card:hover,
+body.potato-mode .item:hover,
+body.potato-mode button:hover {
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
