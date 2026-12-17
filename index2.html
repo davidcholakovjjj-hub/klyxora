@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klyxora</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-theme="default">
+  <header>
+    <div class="brand">
+      <span>Klyxora</span>
+      <span class="badge">v2</span>
+    </div>
+    <div class="toolbar">
+      <label class="muted" for="theme-select">Theme:</label>
+      <select id="theme-select" aria-label="Theme selector">
+        <option value="default">Klyxora Void</option>
+        <option value="gta6">GTA VI Neon</option>
+        <option value="deepocean">Deep Ocean</option>
+      </select>
+
+      <label class="muted" for="voice-fx-select">Voice FX:</label>
+      <select id="voice-fx-select" aria-label="Voice effect preset">
+        <option value="none">Normal</option>
+        <option value="radio">Radio</option>
+        <option value="8bit">8-Bit</option>
+        <option value="stadium">Stadium</option>
+        <option value="alien">Alien</option>
+      </select>
+
+      <button type="button" id="btn-potato" aria-pressed="false">Potato Mode: Off</button>
+      <button type="button" id="btn-play-phrase">Play Theme Phrase</button>
+      <button type="button" id="btn-notify">Enable Notifications</button>
+      <button type="button" class="primary" id="btn-refresh">Refresh Profiles</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Status &amp; Session</h2>
+      <p class="muted" id="session-status">Waiting for Supabase client initialization...</p>
+      <canvas id="wallpaper-canvas" width="900" height="110"></canvas>
+    </section>
+
+    <div class="grid-2">
+      <section class="card">
+        <h2>Profiles</h2>
+        <p class="muted">Public profile directory (private fields stay scoped to the signed-in user).</p>
+        <div class="list" id="profiles-list"></div>
+      </section>
+
+      <section class="card">
+        <h2>Gift Card Codes</h2>
+        <p class="muted">Click Copy to copy a code safely using dataset attributes.</p>
+        <div class="list" id="giftcards-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast-container" aria-live="polite"></div>
+
+  <script type="module">
+    const MOOD_OF = {
+      default: 'ambient',
+      gta6: 'synthwave',
+      deepocean: 'deep'
+    };
+
+    const SOUND_OF = {
+      default: 'chime',
+      gta6: 'noir',
+      deepocean: 'bubbles'
+    };
+
+    const PUBLIC_PROFILE_COLS =
+      'id,username,status,presence,role,banned,created_at,avatar_url,avatar_config,is_premium,premium_until,deluxe_until,badge_emoji,frame';
+
+    const profiles = new Map();
+    let me = null;
+    const sb = window.sb || null;
+    let potatoMode = false;
+    let activeTheme = 'default';
+    let rafId = null;
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function getPushEndpointUrl(supabaseUrl) {
+      const baseUrl = String(supabaseUrl || window.SUPABASE_URL || sb?.supabaseUrl || '').replace(/\/+$/, '');
+      return baseUrl ? `${baseUrl}/functions/v1/push` : '';
+    }
+
+    function rewireAudioMixer(mode = 'none') {
+      let pitch = 1;
+      let grit = 0;
+      let echo = 0;
+      let trem = 0;
+      let bp = false;
+
+      if (mode === 'radio') {
+        bp = true;
+        grit = 0.25;
+      } else if (mode === '8bit') {
+        grit = 0.85;
+      } else if (mode === 'stadium') {
+        echo = 0.55;
+      } else if (mode === 'alien') {
+        pitch = 7;
+        trem = 12;
+        echo = 0.2;
+      }
+
+      return { mode, pitch, grit, echo, trem, bp };
+    }
+
+    function playThemePhrase(themeId = 'default') {
+      const mood = MOOD_OF[themeId] || 'ambient';
+      const sound = SOUND_OF[themeId] || 'chime';
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+
+      if (AudioCtx) {
+        try {
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const fx = ctx.createGain();
+          const out = ctx.destination;
+
+          fx.gain.value = 0.12;
+          osc.type = sound === 'noir' ? 'sawtooth' : 'sine';
+          osc.frequency.value = mood === 'synthwave' ? 440 : 330;
+
+          osc.connect(fx);
+          fx.connect(out);
+
+          osc.start();
+          osc.stop(ctx.currentTime + 0.14);
+          setTimeout(() => ctx.close().catch(() => {}), 220);
+        } catch (_) {}
+      }
+
+      showToast(`Theme "${themeId}" (${mood}/${sound})`, 'info');
+    }
+
+    function drawOcean(now) {
+      const canvas = document.getElementById('wallpaper-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const t = potatoMode ? 0 : (now || performance.now()) * 0.0022;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#08172b';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let layer = 0; layer < 2; layer++) {
+        ctx.strokeStyle = layer === 0 ? '#0adfff' : 'rgba(56, 189, 248, 0.55)';
+        ctx.lineWidth = layer === 0 ? 2 : 1.5;
+        ctx.beginPath();
+        for (let x = 0; x <= canvas.width; x += 16) {
+          const y = canvas.height * (0.5 + layer * 0.14) + Math.sin(x * 0.02 + t + layer * 1.4) * 12;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+
+    function drawWallpaperFrame(themeId = activeTheme, now = performance.now()) {
+      const canvas = document.getElementById('wallpaper-canvas');
+      const ctx = canvas?.getContext('2d');
+      if (!canvas || !ctx) return;
+
+      switch (themeId) {
+        case 'deepocean':
+          drawOcean(now);
+          break;
+        case 'gta6': {
+          const shift = potatoMode ? 0 : Math.sin(now * 0.002) * 18;
+          ctx.fillStyle = '#19082b';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#ff2a85';
+          ctx.fillRect(0, canvas.height - 14, canvas.width, 4);
+          ctx.fillStyle = '#0adfff';
+          ctx.fillRect(shift, canvas.height - 8, canvas.width, 4);
+          break;
+        }
+        default: {
+          const pulse = potatoMode ? 0.18 : 0.14 + Math.sin(now * 0.002) * 0.05;
+          ctx.fillStyle = '#120b24';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = `rgba(168, 85, 247, ${pulse.toFixed(3)})`;
+          ctx.fillRect(0, canvas.height - 6, canvas.width, 6);
+          break;
+        }
+      }
+    }
+
+    function stopWallpaperLoop() {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function startWallpaperLoop() {
+      stopWallpaperLoop();
+      drawWallpaperFrame(activeTheme, performance.now());
+      if (potatoMode) return;
+
+      const tick = (now) => {
+        drawWallpaperFrame(activeTheme, now);
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function setTheme(themeId) {
+      activeTheme = MOOD_OF[themeId] ? themeId : 'default';
+      document.body.dataset.theme = activeTheme;
+      startWallpaperLoop();
+    }
+
+    function setPotatoMode(enabled) {
+      potatoMode = Boolean(enabled);
+      document.body.classList.toggle('potato-mode', potatoMode);
+      const btn = document.getElementById('btn-potato');
+      if (btn) {
+        btn.setAttribute('aria-pressed', String(potatoMode));
+        btn.textContent = potatoMode ? 'Potato Mode: On' : 'Potato Mode: Off';
+        btn.classList.toggle('active-toggle', potatoMode);
+      }
+      startWallpaperLoop();
+      showToast(potatoMode ? 'Potato Mode enabled (animations paused)' : 'Potato Mode off (animations active)', 'info');
+    }
+
+    async function toggleNotifications() {
+      if (!('Notification' in window)) {
+        return showToast('Notifications are not supported here. On iPhone, add the app to your Home Screen first.', 'info');
+      }
+      const permission = await Notification.requestPermission();
+      showToast(`Notification permission: ${permission}`, permission === 'granted' ? 'success' : 'info');
+    }
+
+    function renderUsersLists() {
+      const list = document.getElementById('profiles-list');
+      if (!list) return;
+      const rows = Array.from(profiles.values());
+      if (!rows.length) {
+        list.innerHTML = '<div class="muted">No profiles loaded yet. Connect Supabase to load profiles.</div>';
+        return;
+      }
+      list.innerHTML = rows
+        .map(
+          (p) =>
+            `<div class="item"><strong>${escapeHtml(p.username || p.id)}</strong><span class="muted">${escapeHtml(p.status || '')}</span></div>`
+        )
+        .join('');
+    }
+
+    function renderPremiumUi() {
+      const statusEl = document.getElementById('session-status');
+      if (!statusEl) return;
+      if (!sb) {
+        statusEl.textContent = 'Supabase client not attached yet; local UI preview is active.';
+        return;
+      }
+      statusEl.textContent = me ? `Signed in as ${me.username || me.id}` : 'Connected to Supabase (not signed in).';
+    }
+
+    function renderGiftcards(orders = []) {
+      const list = document.getElementById('giftcards-list');
+      if (!list) return;
+      if (!orders.length) {
+        list.innerHTML = '<div class="muted">No gift card orders to display yet.</div>';
+        return;
+      }
+      list.innerHTML = orders
+        .map(
+          (o) =>
+            `<div class="item"><span>${escapeHtml(o.product_name || 'Gift Card')}</span><button type="button" class="copy-btn" data-copy-code="${escapeHtml(o.code || '')}">Copy</button></div>`
+        )
+        .join('');
+    }
+
+    async function loadProfiles() {
+      if (!sb) {
+        renderUsersLists();
+        renderPremiumUi();
+        return;
+      }
+      const [pubRes, meRes] = await Promise.all([
+        sb.from('profiles').select(PUBLIC_PROFILE_COLS),
+        me ? sb.from('profiles').select('*').eq('id', me.id).single() : Promise.resolve({ data: null })
+      ]);
+      if (!pubRes.error) {
+        (pubRes.data || []).forEach((p) => profiles.set(p.id, p));
+      }
+      if (meRes?.data) {
+        me = meRes.data;
+        profiles.set(me.id, me);
+      }
+      renderUsersLists();
+      renderPremiumUi();
+    }
+
+    window.__kxLegacyClaim = async (_before, secret) => {
+      if (!sb || !me?.id) return { data: null, error: new Error('Not authenticated') };
+      try {
+        const { data, error } = await sb.rpc('claim_easter_egg', {
+          p_egg: secret ? 'secret' : 'hotspot'
+        });
+        if (error || !data || !data.ok) return { data: null, error: error || null };
+        return await sb.from('profiles').select('*').eq('id', me.id).single();
+      } catch (err) {
+        return { data: null, error: err };
+      }
+    };
+
+    window.getPushEndpointUrl = getPushEndpointUrl;
+
+    document.addEventListener('click', (e) => {
+      const copyBtn = e.target.closest('[data-copy-code]');
+      if (!copyBtn) return;
+      const code = copyBtn.dataset.copyCode || '';
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      showToast('Copied', 'success');
+    });
+
+    document.getElementById('theme-select')?.addEventListener('change', (e) => {
+      setTheme(e.target.value);
+    });
+
+    document.getElementById('voice-fx-select')?.addEventListener('change', (e) => {
+      const fx = rewireAudioMixer(e.target.value);
+      showToast(`Voice FX: ${fx.mode}`, 'info');
+    });
+
+    document.getElementById('btn-potato')?.addEventListener('click', () => {
+      setPotatoMode(!potatoMode);
+    });
+
+    document.getElementById('btn-play-phrase')?.addEventListener('click', () => {
+      const themeId = document.getElementById('theme-select')?.value || 'default';
+      playThemePhrase(themeId);
+    });
+
+    document.getElementById('btn-notify')?.addEventListener('click', toggleNotifications);
+    document.getElementById('btn-refresh')?.addEventListener('click', loadProfiles);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+
+    setTheme('default');
+    renderUsersLists();
+    renderPremiumUi();
+    renderGiftcards([]);
+    loadProfiles();
+  </script>
+</body>
+</html>
