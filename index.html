@@ -6232,12 +6232,23 @@ void main(){
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('button,[role="button"],.btn-spring'); if (!b || b.disabled) return;
     if (reduced() || excluded(b) || e.target.closest('[data-profile-uid]')) return;
-    if (planeEl) { // cooldown lock: swallow the click and pulse the plane
+    sliceFx(b, e);
+  }, true);
+
+  // Anti-spam: the plane flies only when a message is actually sent (button or Enter key),
+  // and it locks sending for 2s so rapid repeat sends are blocked.
+  let sendLockUntil = 0;
+  document.addEventListener('submit', (e) => {
+    if (!e.target || e.target.id !== 'message-form') return;
+    const text = ($('message-input')?.value || '').trim();
+    if (!text) return;
+    if (Date.now() < sendLockUntil) {
       e.preventDefault(); e.stopImmediatePropagation();
-      planeEl._inner.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.55)', opacity: .7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260 });
-      b.animate([{ opacity: 1 }, { opacity: .45 }, { opacity: 1 }], { duration: 220 }); return;
+      if (planeEl) planeEl._inner.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.55)', opacity: .7 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260 });
+      return;
     }
-    sliceFx(b, e); planeFx();
+    sendLockUntil = Date.now() + 2000;
+    if (!reduced()) planeFx();
   }, true);
 
   // ---------- 3. member profile cards ----------
