@@ -1,6 +1,0 @@
-{
-  "name": "KLYXORA",
-  "description": "Real-time messaging, voice & video calls, live friend map, and 3D themes.",
-  "requestFramePermissions": ["camera", "microphone", "geolocation"],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
