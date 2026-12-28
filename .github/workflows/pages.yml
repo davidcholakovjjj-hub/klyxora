@@ -29,6 +29,8 @@ jobs:
           rm -rf _site
           mkdir -p _site
           cp -r public/. _site/
+          rm -rf _site/assets/aistudio
+          echo "klyxora.space" > _site/CNAME
           touch _site/.nojekyll
           cp _site/index.html _site/404.html
 
