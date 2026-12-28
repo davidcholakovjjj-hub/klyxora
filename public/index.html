@@ -6,7 +6,7 @@
     <title>KLYXORA — Messaging, Voice &amp; Video Calls</title>
     <meta name="description" content="Klyxora — Real-time messaging, voice &amp; video calls, and live friend map.">
     <meta name="theme-color" content="#9333EA">
-    <link rel="manifest" href="/manifest.json">
+    <link rel="manifest" href="./manifest.json">
     <script>
     /* KLYXORA: instant auto-login gate +  install prompt capture (runs before first paint) */
     (function(){
@@ -873,7 +873,7 @@ html[data-theme="win95"] #px-nav button{color:#000}
 html[data-theme="win95"] #px-nav button.on{border-style:inset;background:#dcdcdc}
 html[data-theme="win95"] #px-nav button.on::after{display:none}
 </style>
-    <link rel="stylesheet" href="/kx-smooth-3d.css">
+    <link rel="stylesheet" href="./kx-smooth-3d.css">
 </head>
 <body class="carbon-bg antialiased selection:bg-pixie-600 selection:text-white">
     <div id="kx-boot-splash" aria-hidden="true"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#160429"/><path d="M19 15v34M45 15L26 32l19 17" stroke="#C084FC" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
@@ -1751,7 +1751,7 @@ async function openIncomingCallById(callId) {
     if (call && call.caller_id !== me.id && isFresh(call)) presentIncomingCall(call);
 }
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => navigator.serviceWorker.register('sw.js')).then(r => { swReg = r; }).catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then(r => { swReg = r; }).catch(() => {});
     navigator.serviceWorker.addEventListener('message', (e) => {
         if ((e.data?.type === 'KLYXORA_OPEN_CALL' || e.data?.type === 'PIXIECHAT_OPEN_CALL') && e.data.callId) openIncomingCallById(e.data.callId);
         else if (e.data?.roomId) openRoomById(e.data.roomId);
@@ -6379,8 +6379,8 @@ void main(){
 
 boot();
 </script>
-    <script src="/vendor/gsap.min.js" defer></script>
-    <script src="/kx-smooth-3d.js" defer></script>
-    <script src="/kx-easter-eggs.js" defer></script>
+    <script src="./vendor/gsap.min.js" defer></script>
+    <script src="./kx-smooth-3d.js" defer></script>
+    <script src="./kx-easter-eggs.js" defer></script>
 </body>
 </html>

@@ -622,6 +622,9 @@
           cache: 'no-store',
           headers: { Authorization: 'Bearer ' + token },
         });
+        if (res.status === 404 || res.status === 405) {
+          throw new Error('STATIC_HOST');
+        }
         if (!res.ok) throw new Error('HTTP ' + res.status);
 
         var blob = await res.blob();
@@ -638,10 +641,16 @@
         setTimeout(function () {
           label.textContent = 'Admin ZIP';
         }, 2200);
-      } catch (_) {
+      } catch (err) {
         label.textContent = 'Admin ZIP';
         if (typeof window.showToast === 'function') {
-          window.showToast('Only signed-in admins can download the ZIP.', 'error');
+          var isStatic = err && err.message === 'STATIC_HOST';
+          window.showToast(
+            isStatic
+              ? 'ZIP download requires the Node.js server (unavailable on static hosting).'
+              : 'Only signed-in admins can download the ZIP.',
+            'error'
+          );
         }
       } finally {
         btn.classList.remove('loading');

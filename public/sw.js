@@ -1,7 +1,17 @@
 /* KLYXORA service worker: installable shell + background Web Push.
+   Works on both root domains and subpath hosts (e.g., GitHub Pages).
    Never touches Supabase API, /api/* routes, or WebRTC traffic. */
-const CACHE = 'klyxora-shell-v2';
-const SHELL = ['/', '/index.html', '/manifest.json', '/icons/logo.png', '/icons/favicon-192.png'];
+const CACHE = 'klyxora-shell-v3';
+const BASE_URL = new URL('./', self.location.href);
+const BASE_PATH = BASE_URL.pathname;
+const INDEX_URL = new URL('index.html', BASE_URL).href;
+const SHELL = [
+  BASE_URL.href,
+  INDEX_URL,
+  new URL('manifest.json', BASE_URL).href,
+  new URL('icons/logo.png', BASE_URL).href,
+  new URL('icons/favicon-192.png', BASE_URL).href,
+];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -26,7 +36,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
-  if (url.pathname !== '/' && url.pathname !== '/index.html') return;
+  const isEntry =
+    url.pathname === BASE_PATH ||
+    url.pathname === BASE_PATH.replace(/\/$/, '') ||
+    url.pathname === BASE_PATH + 'index.html';
+  if (!isEntry) return;
 
   event.respondWith(
     (async () => {
@@ -34,11 +48,11 @@ self.addEventListener('fetch', (event) => {
         const fresh = await fetch(req);
         if (fresh && fresh.ok) {
           const c = await caches.open(CACHE);
-          c.put('/index.html', fresh.clone());
+          c.put(INDEX_URL, fresh.clone());
         }
         return fresh;
       } catch {
-        return (await caches.match('/index.html')) || Response.error();
+        return (await caches.match(INDEX_URL)) || Response.error();
       }
     })()
   );
@@ -60,13 +74,13 @@ self.addEventListener('push', (event) => {
   const isCall = type === 'call';
   const options = {
     body: p.body || '',
-    icon: p.icon || '/icons/favicon-192.png',
-    badge: p.badge || '/icons/favicon-96.png',
+    icon: p.icon || new URL('icons/favicon-192.png', BASE_URL).href,
+    badge: p.badge || new URL('icons/favicon-96.png', BASE_URL).href,
     tag: p.tag || (isCall ? 'call' : 'klyxora'),
     renotify: true,
     requireInteraction: isCall || !!p.requireInteraction,
     vibrate: isCall ? [300, 150, 300, 150, 300] : [120],
-    data: { url: d.url || p.url || '/', type, senderId: d.senderId || null },
+    data: { url: d.url || p.url || BASE_URL.href, type, senderId: d.senderId || null },
   };
   event.waitUntil(
     (async () => {
@@ -80,9 +94,9 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const d = event.notification.data || {};
-  const url = new URL(d.url || '/', self.location.origin);
+  const url = new URL(d.url || BASE_URL.href, BASE_URL);
   if (url.origin !== self.location.origin) {
-    url.href = self.location.origin + '/';
+    url.href = BASE_URL.href;
   }
   if (d.callId && !url.searchParams.get('callId')) url.searchParams.set('callId', d.callId);
   else if (d.roomId && !url.searchParams.get('roomId') && !url.searchParams.get('callId')) {
